@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Art</title>
+<style>
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#000}
+/* image is 98% of the window (contain) so a +-10px drift never clips the mat; the drift protects OLED pixels */
+img{position:fixed;left:1%;top:1%;width:98vw;height:98vh;object-fit:contain;display:block;background:#000;
+    transform:translate(0px,0px);transition:transform 5s ease-in-out;will-change:transform}
+</style></head>
+<body><img id="a" alt="">
+<script>
+var p=new URLSearchParams(location.search),f=(p.get('img')||'').replace(/[^A-Za-z0-9._-]/g,'');
+var a=document.getElementById('a');
+function fit(){var w=window.innerWidth||1920,h=window.innerHeight||1080;
+  a.style.width=Math.round(w*0.98)+'px';a.style.height=Math.round(h*0.98)+'px';
+  a.style.left=Math.round(w*0.01)+'px';a.style.top=Math.round(h*0.01)+'px';}
+fit();window.addEventListener('resize',fit);
+if(f)a.src='/local/art/'+f+'?v='+encodeURIComponent(p.get('t')||'');
+var cx=0,cy=0,R=10;
+function drift(){var nx,ny,t=0;
+  do{nx=Math.round((Math.random()*2-1)*R);ny=Math.round((Math.random()*2-1)*R);t++;}
+  while(Math.abs(nx-cx)+Math.abs(ny-cy)<8&&t<20);
+  cx=nx;cy=ny;a.style.transform='translate('+cx+'px,'+cy+'px)';}
+setInterval(drift,60000);
+</script></body></html>

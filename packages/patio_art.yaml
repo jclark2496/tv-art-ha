@@ -1,0 +1,394 @@
+# Patio Art: show a picture on a TV from a Home Assistant dashboard.
+#
+# Before you load this, change the values marked CHANGE ME (search for it):
+#   - your Home Assistant address, as the TVs reach it (input_text.tv_art_ha_url)
+#   - each TV's Wi-Fi MAC address and your network's broadcast address
+#   - the TV entity IDs, if yours are named differently
+#   - the input the LG goes back to when you turn it off
+#
+# Pictures live in /config/www/art/ and are served at /local/art/<file>.
+# The LG also needs /config/www/art/view.html from this repository.
+#
+# Entities this package expects from your integrations:
+#   media_player.patio_tv          the Samsung, from the Samsung Smart TV integration (power)
+#   media_player.patio_tv_dlna     the same Samsung, from DLNA Digital Media Renderer (shows the picture)
+#   media_player.living_room_tv    the LG, from the LG webOS TV integration
+
+wake_on_lan:
+
+input_select:
+  tv_art_screen:
+    name: TV for art
+    icon: mdi:television
+    options:
+      - Patio
+      - Living Room
+
+input_text:
+  tv_art_ha_url:
+    name: Home Assistant address for the TVs
+    # CHANGE ME: the address a TV can open, with no trailing slash. A TV usually can't resolve homeassistant.local.
+    initial: http://192.168.1.10:8123
+    max: 100
+  living_room_art_image:
+    name: Picture on the living room TV
+    max: 255
+
+input_boolean:
+  living_room_art_active:
+    name: Living room art showing
+    icon: mdi:image-frame
+  patio_tv_dim_for_art:
+    name: Dim the patio TV for art
+    icon: mdi:brightness-6
+    # Turn on after you set up packages/patio_art_backlight.yaml.
+  patio_tv_art_dimmed:
+    name: Patio TV dimmed by art
+    icon: mdi:brightness-4
+
+input_number:
+  patio_tv_art_backlight:
+    name: Patio TV backlight for art
+    icon: mdi:brightness-5
+    min: 0
+    max: 50
+    step: 1
+    initial: 12
+    mode: slider
+  patio_tv_saved_backlight:
+    name: Patio TV backlight before art
+    min: 0
+    max: 50
+    step: 1
+    mode: box
+
+script:
+  show_tv_art:
+    alias: Show TV art
+    icon: mdi:image-frame
+    mode: restart
+    description: Shows a picture on whichever TV is picked in input_select.tv_art_screen.
+    fields:
+      image:
+        name: Picture
+        description: File name inside /config/www/art
+        required: true
+        example: Snowy-Cabin-dim-1080p.jpg
+        selector:
+          text:
+    sequence:
+      - choose:
+          - conditions:
+              - condition: state
+                entity_id: input_select.tv_art_screen
+                state: Living Room
+            sequence:
+              - action: script.art_on_living_room_tv
+                data:
+                  image: "{{ image }}"
+        default:
+          - action: script.art_on_patio_tv
+            data:
+              image: "{{ image }}"
+
+  art_on_patio_tv:
+    alias: Art on Patio TV
+    icon: mdi:image-frame
+    mode: restart
+    description: Wakes the Samsung if needed, dims it if you set that up, then shows a picture over DLNA.
+    fields:
+      image:
+        name: Picture
+        description: File name inside /config/www/art
+        required: true
+        example: Snowy-Cabin-dim-1080p.jpg
+        selector:
+          text:
+    variables:
+      # ?t= makes the TV fetch the file again instead of showing an older copy.
+      url: "{{ states('input_text.tv_art_ha_url') ~ '/local/art/' ~ image ~ '?t=' ~ (now().timestamp() | int) }}"
+    sequence:
+      - alias: Wake the TV if it is off or its DLNA player is unavailable
+        if:
+          - condition: or
+            conditions:
+              - condition: not
+                conditions:
+                  - condition: state
+                    entity_id: media_player.patio_tv
+                    state: "on"
+              - condition: state
+                entity_id: media_player.patio_tv_dlna
+                state: unavailable
+        then:
+          - repeat:
+              sequence:
+                - action: wake_on_lan.send_magic_packet
+                  data:
+                    mac: "AA:BB:CC:DD:EE:01" # CHANGE ME: the Samsung's Wi-Fi MAC
+                    broadcast_address: 192.168.1.255 # CHANGE ME: your network's broadcast address
+                    broadcast_port: 9
+                - wait_template: "{{ is_state('media_player.patio_tv', 'on') and not is_state('media_player.patio_tv_dlna', 'unavailable') }}"
+                  timeout: "00:00:03"
+                  continue_on_timeout: true
+              until:
+                - condition: template
+                  value_template: "{{ (is_state('media_player.patio_tv', 'on') and not is_state('media_player.patio_tv_dlna', 'unavailable')) or repeat.index >= 7 }}"
+      - alias: Wait for the DLNA player (up to 30 s)
+        wait_template: "{{ not is_state('media_player.patio_tv_dlna', 'unavailable') }}"
+        timeout: "00:00:30"
+        continue_on_timeout: true
+      - alias: Let the TV settle
+        delay: "00:00:02"
+      - alias: Dim the backlight (only when you turned that on)
+        if:
+          - condition: state
+            entity_id: input_boolean.patio_tv_dim_for_art
+            state: "on"
+        then:
+          - alias: Save the normal backlight, unless art already dimmed it
+            if:
+              - condition: state
+                entity_id: input_boolean.patio_tv_art_dimmed
+                state: "off"
+            then:
+              - action: rest_command.patio_tv_backlight_get
+                response_variable: bl_now
+                continue_on_error: true
+              - if:
+                  - condition: template
+                    value_template: "{{ bl_now is defined and bl_now.status == 200 and (bl_now.content.result.backlight | int(-1)) >= 0 }}"
+                then:
+                  - action: input_number.set_value
+                    target:
+                      entity_id: input_number.patio_tv_saved_backlight
+                    data:
+                      value: "{{ bl_now.content.result.backlight | int }}"
+                  - action: input_boolean.turn_on
+                    target:
+                      entity_id: input_boolean.patio_tv_art_dimmed
+          - action: rest_command.patio_tv_backlight_set
+            data:
+              level: "{{ states('input_number.patio_tv_art_backlight') | int(12) }}"
+            continue_on_error: true
+      - alias: Stop the current picture first
+        if:
+          - condition: state
+            entity_id: media_player.patio_tv_dlna
+            state: playing
+        then:
+          - action: media_player.media_stop
+            target:
+              entity_id: media_player.patio_tv_dlna
+          - delay: "00:00:02"
+      - alias: Show the picture
+        action: media_player.play_media
+        target:
+          entity_id: media_player.patio_tv_dlna
+        data:
+          media_content_id: "{{ url }}"
+          media_content_type: image/jpeg
+      - alias: Wait until it is playing
+        wait_template: "{{ is_state('media_player.patio_tv_dlna', 'playing') and state_attr('media_player.patio_tv_dlna', 'media_content_id') == url }}"
+        timeout: "00:00:08"
+        continue_on_timeout: true
+      - alias: Retry once if it did not start
+        if:
+          - condition: template
+            value_template: "{{ not (is_state('media_player.patio_tv_dlna', 'playing') and state_attr('media_player.patio_tv_dlna', 'media_content_id') == url) }}"
+        then:
+          - delay: "00:00:03"
+          - action: media_player.play_media
+            target:
+              entity_id: media_player.patio_tv_dlna
+            data:
+              media_content_id: "{{ url }}"
+              media_content_type: image/jpeg
+
+  turn_off_patio_tv:
+    alias: Turn off Patio TV
+    icon: mdi:television-off
+    mode: single
+    description: Puts the saved backlight back if art dimmed it, then turns the Samsung off.
+    sequence:
+      - if:
+          - condition: state
+            entity_id: input_boolean.patio_tv_art_dimmed
+            state: "on"
+        then:
+          - action: rest_command.patio_tv_backlight_set
+            data:
+              level: "{{ states('input_number.patio_tv_saved_backlight') | int(50) }}"
+            response_variable: bl_back
+            continue_on_error: true
+          - if:
+              - condition: template
+                value_template: "{{ bl_back is defined and bl_back.status == 200 }}"
+            then:
+              - action: input_boolean.turn_off
+                target:
+                  entity_id: input_boolean.patio_tv_art_dimmed
+      - action: media_player.turn_off
+        target:
+          entity_id: media_player.patio_tv
+
+  art_on_living_room_tv:
+    alias: Art on Living Room TV
+    icon: mdi:sofa
+    mode: restart
+    description: Wakes the LG if needed, then opens view.html in its web browser to show a picture.
+    fields:
+      image:
+        name: Picture
+        description: File name inside /config/www/art
+        required: true
+        example: Snowy-Cabin-dim-1080p.jpg
+        selector:
+          text:
+    variables:
+      url: "{{ states('input_text.tv_art_ha_url') ~ '/local/art/view.html?img=' ~ image ~ '&t=' ~ (now().timestamp() | int) }}"
+    sequence:
+      - alias: Wake the LG if it is not on
+        if:
+          - condition: template
+            value_template: "{{ not is_state('media_player.living_room_tv', 'on') }}"
+        then:
+          - repeat:
+              sequence:
+                - action: wake_on_lan.send_magic_packet
+                  data:
+                    mac: "AA:BB:CC:DD:EE:02" # CHANGE ME: the LG's MAC on your network
+                    broadcast_address: 192.168.1.255 # CHANGE ME: your network's broadcast address
+                    broadcast_port: 9
+                  continue_on_error: true
+                - action: media_player.turn_on
+                  target:
+                    entity_id: media_player.living_room_tv
+                  continue_on_error: true
+                - wait_template: "{{ is_state('media_player.living_room_tv', 'on') }}"
+                  timeout: "00:00:03"
+                  continue_on_timeout: true
+              until:
+                - condition: template
+                  value_template: "{{ is_state('media_player.living_room_tv', 'on') or repeat.index >= 7 }}"
+      - alias: Wait for the LG (up to 40 s)
+        wait_template: "{{ is_state('media_player.living_room_tv', 'on') }}"
+        timeout: "00:00:40"
+        continue_on_timeout: true
+      - alias: Give up if it never woke
+        if:
+          - condition: template
+            value_template: "{{ not is_state('media_player.living_room_tv', 'on') }}"
+        then:
+          - stop: The living room TV did not wake up
+      - alias: Let the TV settle
+        delay: "00:00:03"
+      - alias: Remember which picture is up
+        action: input_text.set_value
+        target:
+          entity_id: input_text.living_room_art_image
+        data:
+          value: "{{ image }}"
+      - alias: Keep the screen awake while art is up
+        action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.living_room_art_active
+      - alias: Open the viewer page in the TV browser
+        action: webostv.command
+        data:
+          entity_id: media_player.living_room_tv
+          command: system.launcher/open
+          payload:
+            id: com.webos.app.browser
+            params:
+              target: "{{ url }}"
+      - alias: Wait for the browser
+        wait_template: "{{ is_state('media_player.living_room_tv', 'on') and state_attr('media_player.living_room_tv', 'source') == 'Web Browser' }}"
+        timeout: "00:00:08"
+        continue_on_timeout: true
+      - alias: Retry once if the browser did not open
+        if:
+          - condition: template
+            value_template: "{{ not (is_state('media_player.living_room_tv', 'on') and state_attr('media_player.living_room_tv', 'source') == 'Web Browser') }}"
+        then:
+          - delay: "00:00:02"
+          - action: webostv.command
+            data:
+              entity_id: media_player.living_room_tv
+              command: system.launcher/open
+              payload:
+                id: com.webos.app.browser
+                params:
+                  target: "{{ url }}"
+
+  turn_off_living_room_tv:
+    alias: Turn off Living Room TV
+    icon: mdi:television-off
+    mode: single
+    description: Leaves the browser for a normal input, then turns the LG off.
+    sequence:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.living_room_art_image
+        data:
+          value: ""
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.living_room_art_active
+      - if:
+          - condition: state
+            entity_id: media_player.living_room_tv
+            state: "on"
+        then:
+          - action: media_player.select_source
+            target:
+              entity_id: media_player.living_room_tv
+            data:
+              source: HDMI 1 # CHANGE ME: the input the LG should go back to
+            continue_on_error: true
+          - delay: "00:00:02"
+          - action: media_player.turn_off
+            target:
+              entity_id: media_player.living_room_tv
+
+automation:
+  - id: living_room_art_keep_awake
+    alias: Living room art keep-awake
+    description: >-
+      webOS blanks the screen about two minutes after the last remote press. While art is up, this asks
+      webOS to turn the screen back on every 20 seconds (it only works if the screen had blanked) and
+      once a minute sends the yellow colour key, which does nothing in the browser but resets the idle timer.
+      It switches itself off when the TV leaves the browser.
+    mode: single
+    triggers:
+      - trigger: time_pattern
+        seconds: /20
+    conditions:
+      - condition: state
+        entity_id: input_boolean.living_room_art_active
+        state: "on"
+    actions:
+      - if:
+          - condition: template
+            value_template: "{{ not (is_state('media_player.living_room_tv', 'on') and state_attr('media_player.living_room_tv', 'source') == 'Web Browser') }}"
+        then:
+          - action: input_boolean.turn_off
+            target:
+              entity_id: input_boolean.living_room_art_active
+          - stop: The LG left the art viewer
+      - alias: Once a minute, press a key that does nothing in the browser
+        if:
+          - condition: template
+            value_template: "{{ now().second < 20 }}"
+        then:
+          - action: webostv.button
+            data:
+              entity_id: media_player.living_room_tv
+              button: YELLOW
+            continue_on_error: true
+      - alias: Wake the screen if webOS blanked it
+        action: webostv.command
+        data:
+          entity_id: media_player.living_room_tv
+          command: com.webos.service.tvpower/power/turnOnScreen
+        continue_on_error: true

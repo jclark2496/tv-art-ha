@@ -1,0 +1,28 @@
+# Optional: dim a Samsung's backlight while art is up, and put it back when you turn the TV off.
+#
+# This uses Samsung IP Control on port 1516, which most recent Samsung TVs have (Q80B tested).
+# 1. On the TV, turn on IP Remote (Settings > General > External Device Manager, wording varies).
+# 2. Get an access token once with tools/samsung_ip_token.py and accept the prompt on the TV.
+# 3. Put the two payloads in secrets.yaml (see README, "Dim the Samsung for art"), with your token.
+# 4. Change the address below, copy this file into /config/packages/, restart, and turn on
+#    input_boolean.patio_tv_dim_for_art.
+
+rest_command:
+  patio_tv_backlight_get:
+    url: "https://192.168.1.101:1516/" # CHANGE ME: the Samsung's IP address
+    method: post
+    verify_ssl: false
+    timeout: 10
+    content_type: application/json
+    headers:
+      Accept: application/json
+    payload: !secret patio_tv_ip_backlight_get
+  patio_tv_backlight_set:
+    url: "https://192.168.1.101:1516/" # CHANGE ME: the Samsung's IP address
+    method: post
+    verify_ssl: false
+    timeout: 10
+    content_type: application/json
+    headers:
+      Accept: application/json
+    payload: !secret patio_tv_ip_backlight_set

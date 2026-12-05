@@ -1,0 +1,284 @@
+# Patio Art gallery: a picker for the TV, one tile per picture, and a Turn off tile per TV.
+# Needs button-card (HACS). Colours follow your theme; set the --pa-* variables in a theme to restyle it.
+#
+# Add a picture: copy one tile below and change `file` and `name`. The file goes in /config/www/art/.
+# Use it as its own dashboard (see README), or copy the template and the view into an existing one.
+
+button_card_templates:
+  patio_art_tile:
+    show_icon: false
+    show_name: false
+    show_state: false
+    variables:
+      file: ""
+      name: ""
+    triggers_update:
+      - media_player.patio_tv_dlna
+      - media_player.living_room_tv
+      - input_select.tv_art_screen
+      - input_text.living_room_art_image
+    tap_action:
+      action: perform-action
+      perform_action: script.show_tv_art
+      data:
+        image: "[[[ return variables.file ]]]"
+      haptic: light
+    hold_action:
+      action: none
+    double_tap_action:
+      action: none
+    custom_fields:
+      a: |
+        [[[
+          const f = variables.file, n = variables.name || f;
+          const living = (states['input_select.tv_art_screen'] || {}).state === 'Living Room';
+          let now = false;
+          if (living) {
+            const lg = states['media_player.living_room_tv'], im = states['input_text.living_room_art_image'];
+            now = !!(lg && lg.state === 'on' && lg.attributes.source === 'Web Browser' && im && im.state === f);
+          } else {
+            const p = states['media_player.patio_tv_dlna'];
+            const cur = (p && p.attributes.media_content_id) || '';
+            now = !!(p && p.state === 'playing' && cur.indexOf('/local/art/' + f) > -1);
+          }
+          const tv = living ? 'living room' : 'patio';
+          return `<div class="art"><div class="pic" style="background-image:url('/local/art/${encodeURI(f)}')"></div>
+            <div class="cap"><div class="t"><b>${n}</b><i>${now ? 'Showing on the ' + tv + ' TV' : 'Tap to show on the ' + tv + ' TV'}</i></div>
+            <div class="st ${now ? 'on' : ''}"><ha-icon icon="${now ? 'mdi:check' : 'mdi:television-play'}"></ha-icon></div></div></div>`;
+        ]]]
+    styles:
+      card:
+        - background: var(--pa-card, var(--ha-card-background, var(--card-background-color)))
+        - border: none
+        - box-shadow: none
+        - padding: 0
+        - border-radius: 22px
+        - overflow: hidden
+      grid:
+        - grid-template-areas: '"a"'
+        - grid-template-columns: 1fr
+    extra_styles: |
+      * { box-sizing: border-box }
+      ha-card { -webkit-tap-highlight-color: transparent; transition: transform .16s cubic-bezier(.2,.8,.2,1) }
+      ha-card:active { transform: scale(.985) }
+      @media (prefers-reduced-motion: reduce) { ha-card { transition: none } }
+      .art { display: block; text-align: left; overflow: hidden; border-radius: 22px }
+      .pic { width: 100%; aspect-ratio: 16/9; background-size: cover; background-position: center; background-color: var(--pa-chip, var(--secondary-background-color)) }
+      .cap { display: flex; align-items: center; gap: 10px; padding: 12px 14px 13px }
+      .t { flex: 1; min-width: 0 }
+      .t b { display: block; font-size: 18px; font-weight: 650; line-height: 1.15; letter-spacing: -.01em; color: var(--pa-ink, var(--primary-text-color)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+      .t i { display: block; margin-top: 2px; font-size: 15px; font-style: normal; line-height: 1.2; color: var(--pa-mute, var(--secondary-text-color)) }
+      .st { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; flex: none; background: var(--pa-chip, var(--secondary-background-color)); color: var(--pa-ink, var(--primary-text-color)) }
+      .st ha-icon { --mdc-icon-size: 21px }
+      .st.on { background: var(--pa-accent, var(--primary-color)); color: var(--pa-on-accent, var(--text-primary-color)) }
+
+  patio_art_screen:
+    show_icon: false
+    show_name: false
+    show_state: false
+    variables:
+      option: Patio
+      icon: mdi:television
+    triggers_update:
+      - input_select.tv_art_screen
+    tap_action:
+      action: perform-action
+      perform_action: input_select.select_option
+      target:
+        entity_id: input_select.tv_art_screen
+      data:
+        option: "[[[ return variables.option ]]]"
+      haptic: light
+    hold_action:
+      action: none
+    custom_fields:
+      s: "[[[ return `<div class=\"seg\"><ha-icon icon=\"${variables.icon}\"></ha-icon>${variables.option}</div>`; ]]]"
+    styles:
+      card:
+        - background: "[[[ return (states['input_select.tv_art_screen'] || {}).state === variables.option ? 'var(--pa-accent, var(--primary-color))' : 'transparent'; ]]]"
+        - color: "[[[ return (states['input_select.tv_art_screen'] || {}).state === variables.option ? 'var(--pa-on-accent, var(--text-primary-color))' : 'var(--pa-mute, var(--secondary-text-color))'; ]]]"
+        - border: none
+        - box-shadow: none
+        - padding: 0
+        - border-radius: 999px
+        - height: 44px
+      grid:
+        - grid-template-areas: '"s"'
+        - justify-items: center
+        - align-items: center
+        - height: 44px
+    extra_styles: |
+      .seg { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; font-size: 16px; font-weight: 650; letter-spacing: -.01em }
+      .seg ha-icon { --mdc-icon-size: 20px }
+
+  patio_art_off:
+    show_icon: false
+    show_name: false
+    show_state: false
+    variables:
+      label: Patio TV
+      entity: media_player.patio_tv
+    hold_action:
+      action: none
+    custom_fields:
+      m: |
+        [[[
+          const tv = states[variables.entity]; const on = !!(tv && tv.state === 'on');
+          return `<div class="mr ${on ? '' : 'dim'}"><div class="ic"><ha-icon icon="mdi:power"></ha-icon></div>
+            <div class="tx"><b>Turn off ${variables.label}</b><span>${on ? 'The TV is on' : 'The TV is off'}</span></div>
+            <ha-icon class="go" icon="mdi:chevron-right"></ha-icon></div>`;
+        ]]]
+    styles:
+      card:
+        - padding: 10px 12px 10px 10px
+        - border-radius: 22px
+        - border: none
+        - box-shadow: none
+        - background: var(--pa-card, var(--ha-card-background, var(--card-background-color)))
+      grid:
+        - grid-template-areas: '"m"'
+    extra_styles: |
+      ha-card { -webkit-tap-highlight-color: transparent }
+      .mr { display: flex; align-items: center; gap: 12px; text-align: left }
+      .mr.dim { opacity: .62 }
+      .ic { width: 42px; height: 42px; border-radius: 50%; display: flex; align-items: center; justify-content: center; flex: none; background: var(--pa-chip, var(--secondary-background-color)); color: var(--pa-ink, var(--primary-text-color)) }
+      .ic ha-icon { --mdc-icon-size: 22px }
+      .tx { flex: 1; min-width: 0 }
+      .tx b { display: block; font-size: 17px; font-weight: 650; line-height: 1.2; color: var(--pa-ink, var(--primary-text-color)) }
+      .tx span { display: block; margin-top: 1px; font-size: 15px; line-height: 1.2; color: var(--pa-mute, var(--secondary-text-color)) }
+      .go { --mdc-icon-size: 22px; color: var(--pa-mute, var(--secondary-text-color)) }
+
+views:
+  - title: Patio Art
+    path: patio-art
+    icon: mdi:image-frame
+    max_columns: 1
+    cards:
+      - type: vertical-stack
+        cards:
+          - type: custom:button-card
+            show_icon: false
+            show_name: false
+            show_state: false
+            tap_action:
+              action: none
+            triggers_update:
+              - input_select.tv_art_screen
+              - media_player.patio_tv
+              - media_player.patio_tv_dlna
+              - media_player.living_room_tv
+              - input_text.living_room_art_image
+              - script.art_on_patio_tv
+              - script.art_on_living_room_tv
+            custom_fields:
+              h: |
+                [[[
+                  const living = (states['input_select.tv_art_screen'] || {}).state === 'Living Room';
+                  const tv = living ? 'living room' : 'patio';
+                  let sub = 'Pick a picture for the ' + tv + ' TV';
+                  if (living) {
+                    const s = states['script.art_on_living_room_tv'], lg = states['media_player.living_room_tv'], im = states['input_text.living_room_art_image'];
+                    if (s && s.state === 'on') sub = (lg && lg.state === 'on') ? 'Sending to the living room TV…' : 'Waking the living room TV…';
+                    else if (lg && lg.state === 'on' && lg.attributes.source === 'Web Browser' && im && im.state) sub = 'Showing on the living room TV now';
+                  } else {
+                    const s = states['script.art_on_patio_tv'], p = states['media_player.patio_tv_dlna'], tvp = states['media_player.patio_tv'];
+                    const cur = (p && p.attributes.media_content_id) || '';
+                    if (s && s.state === 'on') sub = (tvp && tvp.state === 'on') ? 'Sending to the patio TV…' : 'Waking the patio TV…';
+                    else if (p && p.state === 'playing' && cur.indexOf('/local/art/') > -1) sub = 'Showing on the patio TV now';
+                  }
+                  return `<div class="hd"><b>Patio Art</b><span>${sub}</span></div>`;
+                ]]]
+            styles:
+              card:
+                - background: none
+                - border: none
+                - box-shadow: none
+                - padding: 8px 6px 4px
+              grid:
+                - grid-template-areas: '"h"'
+            extra_styles: |
+              .hd { text-align: left }
+              .hd b { display: block; font-size: 30px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; color: var(--pa-ink, var(--primary-text-color)) }
+              .hd span { display: block; margin-top: 4px; font-size: 16px; color: var(--pa-mute, var(--secondary-text-color)) }
+          - type: custom:button-card
+            show_icon: false
+            show_name: false
+            show_state: false
+            tap_action:
+              action: none
+            styles:
+              card:
+                - background: var(--pa-chip, var(--secondary-background-color))
+                - border: none
+                - box-shadow: none
+                - border-radius: 999px
+                - padding: 4px
+              grid:
+                - grid-template-areas: '"p l"'
+                - grid-template-columns: 1fr 1fr
+                - column-gap: 4px
+            custom_fields:
+              p:
+                card:
+                  type: custom:button-card
+                  template: patio_art_screen
+                  variables:
+                    option: Patio
+                    icon: mdi:television
+              l:
+                card:
+                  type: custom:button-card
+                  template: patio_art_screen
+                  variables:
+                    option: Living Room
+                    icon: mdi:sofa
+          - type: custom:button-card
+            show_icon: false
+            show_name: false
+            show_state: false
+            tap_action:
+              action: none
+            styles:
+              card:
+                - background: none
+                - border: none
+                - box-shadow: none
+                - padding: 8px 6px 0
+              grid:
+                - grid-template-areas: '"t"'
+            custom_fields:
+              t: <div style="text-align:left;font-size:19px;font-weight:650;color:var(--pa-ink, var(--primary-text-color))">Pictures</div>
+          # One tile per picture. Copy a tile and change file and name.
+          - type: custom:button-card
+            template: patio_art_tile
+            variables:
+              file: Snowy-Cabin-dim-1080p.jpg
+              name: Snowy Cabin
+          - type: custom:button-card
+            template: patio_art_tile
+            variables:
+              file: Cocoa-Bar-dim-1080p.jpg
+              name: Last Cocoa at the Lodge
+          - type: custom:button-card
+            template: patio_art_tile
+            variables:
+              file: Tipsy-Reindeer-dim-1080p.jpg
+              name: One More for the Road
+          - type: custom:button-card
+            template: patio_art_off
+            variables:
+              label: Patio TV
+              entity: media_player.patio_tv
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_off_patio_tv
+              haptic: light
+          - type: custom:button-card
+            template: patio_art_off
+            variables:
+              label: Living Room TV
+              entity: media_player.living_room_tv
+            tap_action:
+              action: perform-action
+              perform_action: script.turn_off_living_room_tv
+              haptic: light
