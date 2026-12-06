@@ -9,10 +9,10 @@ trap 'rm -rf "$work"' EXIT
 
 make_config() { # $1 = folder, $2 = "backlight" to include the optional file
   mkdir -p "$1/packages"
-  cp packages/patio_art.yaml "$1/packages/"
+  cp packages/tv_art.yaml "$1/packages/"
   printf 'default_config:\nhomeassistant:\n  packages: !include_dir_named packages\n' > "$1/configuration.yaml"
   if [ "${2:-}" = backlight ]; then
-    cp optional/patio_art_backlight.yaml "$1/packages/"
+    cp optional/tv_art_backlight.yaml "$1/packages/"
     cat > "$1/secrets.yaml" <<'EOF'
 patio_tv_ip_backlight_get: '{"jsonrpc":"2.0","id":1,"method":"backlightControl","params":{"AccessToken":"test"}}'
 patio_tv_ip_backlight_set: '{"jsonrpc":"2.0","id":1,"method":"backlightControl","params":{"AccessToken":"test","backlight":{{ level | int }}}}'

@@ -10,14 +10,14 @@ ROOT = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ".")
 FROM_INTEGRATIONS = {"media_player.patio_tv", "media_player.patio_tv_dlna", "media_player.living_room_tv"}
 problems = []
 
-pkg = load_yaml(ROOT / "packages/patio_art.yaml")
+pkg = load_yaml(ROOT / "packages/tv_art.yaml")
 defined = set(FROM_INTEGRATIONS)
 for domain in ("input_select", "input_text", "input_boolean", "input_number", "script"):
     defined |= {f"{domain}.{k}" for k in pkg.get(domain, {})}
 defined |= {f"automation.{a['id']}" for a in pkg.get("automation", [])}
 
-pkg_text = (ROOT / "packages/patio_art.yaml").read_text()
-dash_text = (ROOT / "dashboard/patio-art.yaml").read_text()
+pkg_text = (ROOT / "packages/tv_art.yaml").read_text()
+dash_text = (ROOT / "dashboard/tv-art.yaml").read_text()
 ids = re.compile(r"\b(?:media_player|input_select|input_text|input_boolean|input_number|script)\.[a-z0-9_]+\b")
 for name, text in (("package", pkg_text), ("dashboard", dash_text)):
     for eid in sorted(set(ids.findall(text)) - defined):
@@ -25,7 +25,7 @@ for name, text in (("package", pkg_text), ("dashboard", dash_text)):
             continue  # an action, not an entity
         problems.append(f"{name} uses {eid}, which nothing defines")
 
-dash = load_yaml(ROOT / "dashboard/patio-art.yaml")
+dash = load_yaml(ROOT / "dashboard/tv-art.yaml")
 templates = set(dash.get("button_card_templates", {}))
 
 

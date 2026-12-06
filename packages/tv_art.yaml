@@ -1,4 +1,4 @@
-# Patio Art: show a picture on a TV from a Home Assistant dashboard.
+# TV Art: show a picture on a TV from a Home Assistant dashboard.
 #
 # Before you load this, change the values marked CHANGE ME (search for it):
 #   - your Home Assistant address, as the TVs reach it (input_text.tv_art_ha_url)
@@ -41,7 +41,7 @@ input_boolean:
   patio_tv_dim_for_art:
     name: Dim the patio TV for art
     icon: mdi:brightness-6
-    # Turn on after you set up packages/patio_art_backlight.yaml.
+    # Turn on after you set up packages/tv_art_backlight.yaml.
   patio_tv_art_dimmed:
     name: Patio TV dimmed by art
     icon: mdi:brightness-4

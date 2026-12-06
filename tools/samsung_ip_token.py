@@ -5,7 +5,7 @@ Usage:
   python3 tools/samsung_ip_token.py pair 192.168.1.101   # accept the prompt on the TV; saves the token
   python3 tools/samsung_ip_token.py read 192.168.1.101   # prints the current backlight (0-50)
 
-The token is saved to ~/.config/patio-art/samsung_token (readable only by you) and never printed.
+The token is saved to ~/.config/tv-art/samsung_token (readable only by you) and never printed.
 Copy it into secrets.yaml yourself. IP Remote must be on in the TV's settings. Port 1516, self-signed TLS.
 """
 import http.client
@@ -15,7 +15,7 @@ import ssl
 import sys
 
 PORT = 1516
-TOKEN_FILE = os.path.expanduser("~/.config/patio-art/samsung_token")
+TOKEN_FILE = os.path.expanduser("~/.config/tv-art/samsung_token")
 
 
 def rpc(host, method, params=None, timeout=100):

@@ -1,13 +1,13 @@
-<h1 id="patio-art">
+<h1 id="tv-art">
   <picture>
     <source media="(max-width: 650px) and (prefers-color-scheme: dark)" srcset="docs/readme/cover-mobile-dark.jpg">
     <source media="(max-width: 650px)" srcset="docs/readme/cover-mobile-light.jpg">
     <source media="(prefers-color-scheme: dark)" srcset="docs/readme/cover-dark.jpg">
-    <img src="docs/readme/cover-light.jpg" alt="Patio Art: the gallery on a phone, with a TV picker and picture tiles, one marked as showing on the patio TV">
+    <img src="docs/readme/cover-light.jpg" alt="TV Art: the gallery on a phone, with a TV picker and picture tiles, one marked as showing on the patio TV">
   </picture>
 </h1>
 
-**Patio Art puts a picture on your TV from a Home Assistant dashboard, and turns the TV back off when the party's over.** It's for anyone with a Samsung or LG TV on the wall who'd rather it showed art than a black rectangle.
+**TV Art puts a picture on your TV from a Home Assistant dashboard, and turns the TV back off when the party's over.** It's for anyone with a Samsung or LG TV, on the patio or in the living room, who'd rather it showed art than a black rectangle.
 
 Pick a TV, tap a picture, and Home Assistant wakes the TV, dims it so the picture looks like a print instead of a lit screen, and puts it up. A check mark shows which picture is on which TV. One tile per TV turns it off again and puts the brightness back.
 
@@ -15,7 +15,7 @@ Pick a TV, tap a picture, and Home Assistant wakes the TV, dims it so the pictur
 | --- | --- | --- | --- |
 | Demo of a setup in daily use | Home Assistant 2024.10 or newer, button-card (HACS), a Samsung TV with DLNA and/or an LG webOS TV | Home Assistant 2026.11.2 config check, and the dashboard in a test Home Assistant with stand-in TVs. The setup it was cleaned up from runs on a Samsung Q80B and an LG OLED55B9PUA | MIT |
 
-**[Set it up](#quickstart)** · [The full guide on forkthis](https://forkthis.ai/docs/patio-art-home-assistant/)
+**[Set it up](#quickstart)** · [The full guide on forkthis](https://forkthis.ai/docs/tv-art-home-assistant/)
 
 ## What it can do
 
@@ -30,7 +30,7 @@ Pick a TV, tap a picture, and Home Assistant wakes the TV, dims it so the pictur
 
 | Patio picked | Living Room picked, dark theme |
 | --- | --- |
-| <img src="docs/screens/gallery-light.jpg" width="300" alt="The Patio Art gallery with Patio picked: Snowy Cabin, and Last Cocoa at the Lodge marked as showing on the patio TV"> | <img src="docs/screens/living-room-dark.jpg" width="300" alt="The gallery in dark mode with Living Room picked: One More for the Road marked as showing on the living room TV, then the two Turn off tiles"> |
+| <img src="docs/screens/gallery-light.jpg" width="300" alt="The TV Art gallery with Patio picked: Snowy Cabin, and Last Cocoa at the Lodge marked as showing on the patio TV"> | <img src="docs/screens/living-room-dark.jpg" width="300" alt="The gallery in dark mode with Living Room picked: One More for the Road marked as showing on the living room TV, then the two Turn off tiles"> |
 
 The pictures in this repository are AI-generated originals made for it. Use your own: anything turns into TV art with `tools/prep_art.py`.
 
@@ -48,10 +48,10 @@ You can use one TV. Leave the other's entities missing and don't pick it.
 
 ### Install
 
-1. Copy `packages/patio_art.yaml` into `/config/packages/`.
+1. Copy `packages/tv_art.yaml` into `/config/packages/`.
 2. Copy `www/art/` into `/config/www/art/` (the folder holds `view.html` and the sample pictures).
-3. Open `patio_art.yaml` and change every `CHANGE ME`: your Home Assistant address as the TVs reach it (an IP address, not `homeassistant.local`), each TV's MAC, your broadcast address, and the input the LG goes back to.
-4. If your TV entities have other names, rename them in `patio_art.yaml` and `dashboard/patio-art.yaml`, or rename the entities in Home Assistant to `media_player.patio_tv`, `media_player.patio_tv_dlna` and `media_player.living_room_tv`.
+3. Open `tv_art.yaml` and change every `CHANGE ME`: your Home Assistant address as the TVs reach it (an IP address, not `homeassistant.local`), each TV's MAC, your broadcast address, and the input the LG goes back to.
+4. If your TV entities have other names, rename them in `tv_art.yaml` and `dashboard/tv-art.yaml`, or rename the entities in Home Assistant to `media_player.patio_tv`, `media_player.patio_tv_dlna` and `media_player.living_room_tv`.
 5. Restart Home Assistant, then open `http://<your-ha>:8123/local/art/Snowy-Cabin-dim-1080p.jpg` in a browser to check the pictures are served.
 6. Add the dashboard. In `configuration.yaml`:
 
@@ -59,23 +59,23 @@ You can use one TV. Leave the other's entities missing and don't pick it.
    lovelace:
      mode: storage
      dashboards:
-       patio-art:
+       tv-art:
          mode: yaml
-         filename: patio-art.yaml
-         title: Patio Art
+         filename: tv-art.yaml
+         title: TV Art
          icon: mdi:image-frame
          show_in_sidebar: true
    ```
 
-   then copy `dashboard/patio-art.yaml` to `/config/patio-art.yaml` and restart. To put the gallery in an existing dashboard instead, copy the three `button_card_templates` and the view into its raw configuration.
-7. Open Patio Art, pick a TV and tap a picture.
+   then copy `dashboard/tv-art.yaml` to `/config/tv-art.yaml` and restart. To put the gallery in an existing dashboard instead, copy the three `button_card_templates` and the view into its raw configuration.
+7. Open TV Art, pick a TV and tap a picture.
 
 ### Dim the Samsung for art
 
 Optional, for Samsung TVs with IP Control (port 1516):
 
 1. On the TV, turn on **IP Remote** (under External Device Manager; the wording varies).
-2. On a computer on the same network, run `python3 tools/samsung_ip_token.py pair <tv-ip>` and accept the prompt on the TV. The token is saved to `~/.config/patio-art/samsung_token`.
+2. On a computer on the same network, run `python3 tools/samsung_ip_token.py pair <tv-ip>` and accept the prompt on the TV. The token is saved to `~/.config/tv-art/samsung_token`.
 3. Add to `secrets.yaml`, with that token in place of `YOUR_TOKEN`:
 
    ```yaml
@@ -83,16 +83,16 @@ Optional, for Samsung TVs with IP Control (port 1516):
    patio_tv_ip_backlight_set: '{"jsonrpc":"2.0","id":1,"method":"backlightControl","params":{"AccessToken":"YOUR_TOKEN","backlight":{{ level | int }}}}'
    ```
 
-4. Copy `optional/patio_art_backlight.yaml` into `/config/packages/`, change the TV's address in it, restart, and turn on **Dim the patio TV for art**. Set the level with **Patio TV backlight for art** (0 to 50).
+4. Copy `optional/tv_art_backlight.yaml` into `/config/packages/`, change the TV's address in it, restart, and turn on **Dim the patio TV for art**. Set the level with **Patio TV backlight for art** (0 to 50).
 
 ## How it’s built
 
 ```text
-packages/patio_art.yaml           helpers, the five scripts, the LG keep-awake automation
-optional/patio_art_backlight.yaml two REST commands for Samsung IP Control (backlight)
+packages/tv_art.yaml           helpers, the five scripts, the LG keep-awake automation
+optional/tv_art_backlight.yaml two REST commands for Samsung IP Control (backlight)
 www/art/view.html                 the LG viewer: black page, picture at 98%, a small drift every minute
 www/art/*.jpg                     three sample pictures, 1920x1080, dimmed, on a mat
-dashboard/patio-art.yaml          the gallery: TV picker, picture tiles, Turn off tiles (button-card)
+dashboard/tv-art.yaml          the gallery: TV picker, picture tiles, Turn off tiles (button-card)
 tools/prep_art.py                 any picture to a dim 1920x1080 JPG on a mat
 tools/samsung_ip_token.py         pairs with a Samsung's IP Control and saves the token
 tests/run.sh                      Home Assistant's config check, then a dashboard-against-package check
@@ -110,7 +110,7 @@ tests/run.sh                      Home Assistant's config check, then a dashboar
 ## Make it yours
 
 - **More pictures.** Run `python3 tools/prep_art.py your-picture.jpg` (needs `pip install pillow`), copy the result into `/config/www/art/`, then copy a tile in the dashboard and change `file` and `name`. `--dim`, `--mat` and `--mat-color` change the look; `--fill` crops to fill instead of fitting the whole picture.
-- **Colours.** The gallery follows your theme. Set `--pa-accent`, `--pa-on-accent`, `--pa-card`, `--pa-chip`, `--pa-ink` and `--pa-mute` in a theme to restyle it.
+- **Colours.** The gallery follows your theme. Set `--art-accent`, `--art-on-accent`, `--art-card`, `--art-chip`, `--art-ink` and `--art-mute` in a theme to restyle it.
 - **Other TV names.** Rename the picker options in `input_select.tv_art_screen` and the `Living Room` check in `script.show_tv_art` and the dashboard together.
 
 ## Known limits
@@ -129,4 +129,4 @@ An independent community project, not affiliated with or endorsed by Samsung, LG
 
 ---
 
-<p><img src="docs/readme/fork.svg" width="18" height="18" alt=""> <b>Part of <a href="https://forkthis.ai/">forkthis</a></b> · projects and proofs of concept · <a href="https://forkthis.ai/docs/patio-art-home-assistant/">the Patio Art guide</a></p>
+<p><img src="docs/readme/fork.svg" width="18" height="18" alt=""> <b>Part of <a href="https://forkthis.ai/">forkthis</a></b> · projects and proofs of concept · <a href="https://forkthis.ai/docs/tv-art-home-assistant/">the TV Art guide</a></p>
